@@ -1,65 +1,82 @@
-import Image from "next/image";
+import { supabase } from '@/lib/supabase';
+import { Mail, Zap, CheckCircle, XCircle, Clock } from 'lucide-react';
+import AIHelper from '@/components/AIHelper';
 
-export default function Home() {
+// In Next.js App Router, we can fetch data directly in Server Components
+export const revalidate = 0; // Force dynamic rendering for this dashboard
+
+export default async function Dashboard() {
+  // Fetch stats (we use anon key here since it's a demo, but in real app use admin/service role or authenticated user)
+  const [{ count: templatesCount }, { count: rulesCount }, { count: sentCount }, { data: recentLogs }] = await Promise.all([
+    supabase.from('templates').select('*', { count: 'exact', head: true }),
+    supabase.from('rules').select('*', { count: 'exact', head: true }),
+    supabase.from('email_logs').select('*', { count: 'exact', head: true }).eq('status', 'sent'),
+    supabase.from('email_logs').select('*, rules(name), templates(name)').order('sent_at', { ascending: false }).limit(5),
+  ]);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="p-8">
+      <h1 className="text-3xl font-bold mb-8">Dashboard</h1>
+
+      {/* Stats Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+        <StatCard title="Total Templates" value={templatesCount || 0} icon={<Mail className="text-indigo-500 w-6 h-6" />} />
+        <StatCard title="Active Rules" value={rulesCount || 0} icon={<Zap className="text-amber-500 w-6 h-6" />} />
+        <StatCard title="Emails Sent" value={sentCount || 0} icon={<CheckCircle className="text-emerald-500 w-6 h-6" />} />
+      </div>
+
+      {/* Recent Activity */}
+      <div>
+        <h2 className="text-xl font-semibold mb-4">Recent Activity</h2>
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+          {recentLogs && recentLogs.length > 0 ? (
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {recentLogs.map((log: any) => (
+                <div key={log.id} className="p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                  <div className="flex items-center gap-4">
+                    <div className={`p-2 rounded-full ${log.status === 'sent' ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30' : 'bg-rose-100 text-rose-600 dark:bg-rose-900/30'}`}>
+                      {log.status === 'sent' ? <CheckCircle className="w-5 h-5" /> : <XCircle className="w-5 h-5" />}
+                    </div>
+                    <div>
+                      <p className="font-medium text-slate-900 dark:text-slate-100">
+                        {log.templates?.name || 'Unknown Template'} <span className="text-slate-500 dark:text-slate-400 font-normal">to {log.recipient_email}</span>
+                      </p>
+                      <p className="text-sm text-slate-500 flex items-center gap-1 mt-1">
+                        <Zap className="w-3 h-3" /> Triggered by: {log.rules?.name || 'Unknown Rule'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-sm text-slate-400 flex items-center gap-1">
+                    <Clock className="w-4 h-4" />
+                    {new Date(log.sent_at).toLocaleString()}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="p-8 text-center text-slate-500">
+              No recent activity found.
+            </div>
+          )}
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+      </div>
+
+      {/* AI Assistant */}
+      <AIHelper />
+    </div>
+  );
+}
+
+function StatCard({ title, value, icon }: { title: string, value: number, icon: React.ReactNode }) {
+  return (
+    <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4">
+      <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-lg">
+        {icon}
+      </div>
+      <div>
+        <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">{title}</p>
+        <p className="text-3xl font-bold text-slate-900 dark:text-slate-100">{value}</p>
+      </div>
     </div>
   );
 }
